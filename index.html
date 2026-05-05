@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUICLO | Premium Essentials</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8f9fa; margin: 0; }
+        .product-card { background: white; border-radius: 24px; padding: 16px; border: 1px solid #f1f5f9; }
+        .product-img { width: 100%; height: 120px; object-fit: contain; margin-bottom: 12px; }
+        .brand-purple { background-color: #7c3aed; }
+        .brand-green { background-color: #16a34a; }
+        .cart-popup { display: none; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(15px); background: rgba(0,0,0,0.6); }
+        .thanks-popup { display: none; position: fixed; inset: 0; z-index: 200; align-items: center; justify-content: center; background: white; }
+        ::-webkit-scrollbar { width: 0px; }
+    </style>
+</head>
+<body class="pb-32">
+
+    <audio id="ting-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+    <div id="thanks-popup" class="thanks-popup text-center">
+        <div>
+            <div class="text-7xl mb-4">🎉</div>
+            <h2 class="text-4xl font-black text-purple-900">THANK YOU!</h2>
+            <p class="text-gray-400 font-bold text-xs mt-2 uppercase tracking-widest">Order Confirmed</p>
+        </div>
+    </div>
+
+    <header class="bg-white p-5 pt-8 flex justify-between items-center sticky top-0 z-30 border-b border-gray-50">
+        <h1 class="text-2xl font-black italic text-purple-700 tracking-tighter">QUICLO</h1>
+        <div class="bg-purple-50 px-4 py-2 rounded-full flex items-center gap-2 border border-purple-100">
+            <span class="text-lg">🛒</span>
+            <span class="font-bold text-purple-700" id="header-total">₹0</span>
+        </div>
+    </header>
+
+    <div class="px-5 mt-4">
+        <div class="brand-purple p-7 rounded-[30px] text-white shadow-lg relative overflow-hidden">
+            <h2 class="text-2xl font-extrabold leading-tight relative z-10">FASTEST DELIVERY<br>IN TOWN ⚡</h2>
+            <div class="absolute right-[-10px] bottom-[-10px] opacity-10 text-7xl font-black italic">QUICLO</div>
+        </div>
+    </div>
+
+    <main class="px-5 pt-8">
+        <div class="flex justify-between items-center mb-5">
+            <h3 class="font-extrabold text-xl text-gray-800">Fresh & More</h3>
+            <span class="text-sm font-bold text-purple-600">See All</span>
+        </div>
+        <div class="grid grid-cols-2 gap-4" id="main-list"></div>
+    </main>
+
+    <div id="cart-bar" class="fixed bottom-0 left-0 right-0 brand-green p-5 hidden z-40 shadow-2xl">
+        <div class="flex justify-between items-center w-full">
+            <div class="text-white text-left">
+                <p class="text-[10px] font-bold opacity-80 uppercase tracking-widest">Total Amount</p>
+                <p class="text-2xl font-black" id="footer-total">₹0</p>
+            </div>
+            <button onclick="openCart()" class="bg-white text-green-700 px-7 py-4 rounded-2xl font-black text-xs tracking-widest uppercase shadow-lg active:scale-95 transition-all">
+                CHECKOUT
+            </button>
+        </div>
+    </div>
+
+    <div id="cart-popup" class="cart-popup" onclick="closeCart()">
+        <div class="bg-white w-[88%] max-w-sm rounded-[35px] p-8" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-black mb-6 text-purple-950">Order Summary</h3>
+            <div id="cart-items" class="space-y-4 mb-6 text-sm font-bold text-gray-500 max-h-40 overflow-y-auto"></div>
+            <div class="border-t border-dashed pt-4 mb-6">
+                <textarea id="address" placeholder="Deliver to: Flat No, Landmark, Sector..." class="w-full bg-gray-50 p-4 rounded-xl outline-none text-sm font-bold border-none h-20"></textarea>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeCart()" class="flex-1 bg-gray-100 py-4 rounded-xl font-bold text-gray-400">BACK</button>
+                <button onclick="sendOrder()" class="flex-[2] brand-green text-white py-4 rounded-xl font-black shadow-lg uppercase tracking-wide">ORDER NOW</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const products = [
+            { id: 1, name: "Amul Gold Milk", weight: "500ml", price: 33, img: "amul.jpg" },
+            { id: 2, name: "Maggi Masala", weight: "70g", price: 14, img: "maggi.jpg" },
+            { id: 3, name: "Sting Energy", weight: "250ml", price: 20, img: "sting.jpg" },
+            { id: 4, name: "Coca Cola", weight: "250ml", price: 20, img: "coke.jpg" },
+            { id: 5, name: "Lays Chips", weight: "50g", price: 20, img: "lays.jpg" },
+            { id: 6, name: "Aashirvaad Atta", weight: "5kg", price: 235, img: "atta.jpg" }
+        ];
+
+        let cart = {};
+
+        function render() {
+            const list = document.getElementById('main-list');
+            list.innerHTML = "";
+            products.forEach(p => {
+                cart[p.id] = cart[p.id] || 0;
+                list.innerHTML += `
+                    <div class="product-card">
+                        <img src="${p.img}" class="product-img" onerror="this.src='https://via.placeholder.com/150?text=Item'">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">${p.weight}</p>
+                        <h4 class="font-bold text-sm text-gray-700 h-10 overflow-hidden mb-4 leading-tight">${p.name}</h4>
+                        <div class="flex justify-between items-center">
+                            <span class="font-black text-xl">₹${p.price}</span>
+                            <div class="flex items-center gap-2 bg-purple-50 p-1 rounded-xl">
+                                <button onclick="updateQty(${p.id}, -1)" class="w-7 h-7 bg-white rounded-lg font-bold text-purple-600 shadow-sm">-</button>
+                                <span class="text-sm font-bold w-4 text-center">${cart[p.id]}</span>
+                                <button onclick="updateQty(${p.id}, 1)" class="w-7 h-7 brand-purple rounded-lg font-bold text-white shadow-sm">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updateQty(id, delta) {
+            cart[id] = Math.max(0, cart[id] + delta);
+            let total = 0;
+            products.forEach(p => { total += p.price * cart[p.id]; });
+            
+            document.getElementById('header-total').innerText = `₹${total}`;
+            document.getElementById('footer-total').innerText = `₹${total}`;
+            document.getElementById('cart-bar').style.display = total > 0 ? 'flex' : 'none';
+            render();
+        }
+
+        function openCart() {
+            const list = document.getElementById('cart-items');
+            list.innerHTML = "";
+            products.forEach(p => {
+                if(cart[p.id] > 0) {
+                    list.innerHTML += `<div class="flex justify-between"><span>${p.name} x${cart[p.id]}</span><span>₹${p.price * cart[p.id]}</span></div>`;
+                }
+            });
+            document.getElementById('cart-popup').style.display = 'flex';
+        }
+
+        function closeCart() { document.getElementById('cart-popup').style.display = 'none'; }
+
+        function sendOrder() {
+            const addr = document.getElementById('address').value;
+            if(!addr) return alert("Pata likho Saket bhai! 📍");
+            
+            document.getElementById('ting-sound').play();
+            document.getElementById('cart-popup').style.display = 'none';
+            document.getElementById('thanks-popup').style.display = 'flex';
+
+            setTimeout(() => {
+                let msg = "🛸 *QUICLO PREMIUM ORDER*\n\n";
+                let total = 0;
+                products.forEach(p => {
+                    if(cart[p.id] > 0) {
+                        msg += `• ${p.name} (x${cart[p.id]}) - ₹${p.price * cart[p.id]}\n`;
+                        total += p.price * cart[p.id];
+                    }
+                });
+                msg += `\n💰 *Total: ₹${total}*\n📍 *Address:* ${addr}`;
+                window.open(`https://wa.me/918708719638?text=${encodeURIComponent(msg)}`);
+                location.reload();
+            }, 2000);
+        }
+
+        render();
+    </script>
+</body>
+</html>
+
